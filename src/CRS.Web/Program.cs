@@ -62,6 +62,8 @@ try
     {
         options.AddPolicy("DirectoryUser", policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
             ClaimsHelpers.GetUserId(context.User).HasValue));
+        options.AddPolicy("CallRecording", policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
+            ClaimsHelpers.CanDownloadRecordings(context.User)));
         options.AddPolicy("CallRatingSystemAdmin", policy =>
         {
             policy.RequireAuthenticatedUser();
