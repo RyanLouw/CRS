@@ -89,7 +89,7 @@ Open `/CallList` (also the default `/`). A card shows call information and its a
 The API data-access class uses the original endpoint contracts:
 
 - `POST api/3cx/call-logs/by-extension` with JSON `{ extension, callType: "Both", date }`.
-- `GET api/3cx/call-logs/call-url/{escapedFilename}` returning `{ "url": "https://…" }`.
+- `GET api/3cx/call-logs/call-file/{escapedRecordingId}` returning raw WAV bytes.
 
 ## Run fake data only from the testing project
 

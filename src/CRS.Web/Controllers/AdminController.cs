@@ -54,7 +54,11 @@ public sealed class AdminController(IAdminManager manager, IUserSession userSess
         }
         return View(page with { Input = input });
     }
-    public async Task<IActionResult> Recording(long id, CancellationToken ct) => Redirect(await manager.GetRecordingAsync(id, ct));
+    public async Task<IActionResult> Recording(long id, CancellationToken ct)
+    {
+        var (bytes, fileName) = await manager.GetRecordingAsync(id, ct);
+        return File(bytes, "audio/wav", fileName);
+    }
     public async Task<IActionResult> Export(long? statusId, CancellationToken ct)
     {
         if (!ModelState.IsValid)

@@ -110,11 +110,16 @@ public sealed class DemoServices(TimeProvider clock, ILogger<DemoServices> logge
             CallerFullName = "Demo caller", RecordingID = i == 3 ? null : $"demo-{date:yyyyMMdd}-{extension}-{i}.wav"
         }).ToArray());
     }
-    public Task<string?> GetRecordingAsync(string key, CancellationToken ct)
+    public Task<byte[]?> GetRecordingAsync(string key, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        // The test-host middleware supplies this synthetic recording.
-        return Task.FromResult<string?>("/test-recording.wav");
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write("RIFF"u8); writer.Write(36 + 16000); writer.Write("WAVEfmt "u8);
+        writer.Write(16); writer.Write((short)1); writer.Write((short)1); writer.Write(8000);
+        writer.Write(16000); writer.Write((short)2); writer.Write((short)16);
+        writer.Write("data"u8); writer.Write(16000); writer.Write(new byte[16000]);
+        return Task.FromResult<byte[]?>(stream.ToArray());
     }
     public Task<NotificationDeliveryStatus> NotifyAsync(CallRating rating, bool updated, CancellationToken ct)
     {

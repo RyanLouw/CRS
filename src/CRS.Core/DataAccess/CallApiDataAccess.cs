@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CRS.Core.Models;
@@ -31,7 +32,11 @@ public class CallApiDataAccess(HttpClient client)
             })
         };
 
-        var calls = await SendAsync<List<CallInfo>>(request, ct) ?? [];
+        var calls = await SendAsync(request, async (content, token) =>
+        {
+            var json = await content.ReadAsStringAsync(token);
+            return JsonSerializer.Deserialize<List<CallInfo>>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        }, ct) ?? [];
         var mappedCalls = new List<CallInfo>();
 
         foreach (var call in calls)
@@ -53,68 +58,38 @@ public class CallApiDataAccess(HttpClient client)
 
         return mappedCalls;
     }
-    public virtual async Task<string?> GetRecordingAsync(string key, CancellationToken ct)
+    public virtual async Task<byte[]?> GetRecordingAsync(string key, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(key))
         {
             throw new MissingRecordException("No recording is available.");
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, "api/3cx/call-logs/call-url/" + Uri.EscapeDataString(key));
-        var result = await SendAsync<JsonElement>(request, ct);
-        if (result.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/3cx/call-logs/call-file/" + Uri.EscapeDataString(key));
+        return await SendAsync(request, async (content, token) =>
         {
-            return null;
-        }
-
-        if (result.ValueKind != JsonValueKind.Object)
-        {
-            throw new DependencyException("The recording service returned an invalid response.");
-        }
-
-        if (!result.TryGetProperty("url", out var value) && !result.TryGetProperty("Url", out value))
-        {
-            return null;
-        }
-
-        if (value.ValueKind == JsonValueKind.Null)
-        {
-            return null;
-        }
-
-        if (value.ValueKind != JsonValueKind.String)
-        {
-            throw new DependencyException("The recording service returned an invalid response.");
-        }
-
-        var url = value.GetString();
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            return null;
-        }
-
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo))
-        {
-            Log.Warning("API returned a recording URL with an invalid HTTPS address");
-            throw new DependencyException("The recording service returned an invalid download address. Contact IT.");
-        }
-        return uri.AbsoluteUri;
+            var bytes = await content.ReadAsByteArrayAsync(token);
+            return bytes.Length == 0 ? null : bytes;
+        }, ct, allowNotFound: true);
     }
-    private async Task<T?> SendAsync<T>(HttpRequestMessage request, CancellationToken ct)
+
+    private async Task<T?> SendAsync<T>(HttpRequestMessage request,
+        Func<HttpContent, CancellationToken, Task<T?>> readContent, CancellationToken ct, bool allowNotFound = false)
+        where T : class
     {
         try
         {
             using var response = await client.SendAsync(request, ct);
+            if (allowNotFound && response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return null;
+            }
             if (!response.IsSuccessStatusCode)
             {
                 Log.Warning("Calls API request failed with status {StatusCode}", (int)response.StatusCode);
                 throw new DependencyException("The calls service is unavailable or rejected access. Please try again or contact IT.");
             }
-            var responseJson = await response.Content.ReadAsStringAsync(ct);
-
-            var result = JsonSerializer.Deserialize<T>(
-                responseJson,
-                new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            var result = await readContent(response.Content, ct);
             Log.Information("Calls API request completed");
             return result;
         }

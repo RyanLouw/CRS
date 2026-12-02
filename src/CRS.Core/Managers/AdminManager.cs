@@ -80,7 +80,7 @@ public sealed class AdminManager(IRatingRepository repository, CallApiDataAccess
             return new(true, false, "Update saved, but an email notification failed. Contact IT.");
         }
     }
-    public async Task<string> GetRecordingAsync(long id, CancellationToken ct)
+    public async Task<(byte[] Bytes, string FileName)> GetRecordingAsync(long id, CancellationToken ct)
     {
         var rating = await repository.FindAsync(id, ct) ?? throw new MissingRecordException("The rating was not found.");
         if (string.IsNullOrWhiteSpace(rating.RecordingKey))
@@ -88,10 +88,10 @@ public sealed class AdminManager(IRatingRepository repository, CallApiDataAccess
             throw new MissingRecordException("No recording is available.");
         }
 
-        var url = await api.GetRecordingAsync(rating.RecordingKey, ct)
+        var bytes = await api.GetRecordingAsync(rating.RecordingKey, ct)
             ?? throw new MissingRecordException("The recording is no longer available.");
         Log.Information("Help-desk recording lookup completed; rating {RatingId}", id);
-        return url;
+        return (bytes, Path.ChangeExtension(Path.GetFileName(rating.RecordingKey.Replace('\\', '/')), ".wav"));
     }
     public async Task<byte[]> ExportAsync(long? statusId, CancellationToken ct)
     {
