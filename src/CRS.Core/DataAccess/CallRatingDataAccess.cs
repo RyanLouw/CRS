@@ -107,23 +107,6 @@ public sealed class CallRatingDataAccess(CallRatingContext context, ADUsersConte
             .Where(user => userIds.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, ct);
 
-        var extensions = rows
-            .Select(rating => rating.Extension.Trim())
-            .Where(extension => extension.Length > 0)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-        var extensionUsers = await users.Users
-            .AsNoTracking()
-            .Where(user =>
-                user.Extension != null &&
-                extensions.Contains(user.Extension.Trim()))
-            .ToListAsync(ct);
-
-        var usersByExtension = extensionUsers.ToLookup(
-            user => user.Extension!.Trim(),
-            StringComparer.OrdinalIgnoreCase);
-
         var pharmacies = await context.Pharmacies
             .AsNoTracking()
             .ToDictionaryAsync(pharmacy => pharmacy.Id, ct);
@@ -140,46 +123,14 @@ public sealed class CallRatingDataAccess(CallRatingContext context, ADUsersConte
 
         foreach (var rating in rows)
         {
-            var extension = rating.Extension.Trim();
-            var reportingUser =
-                reportingUsers.GetValueOrDefault(rating.UserId);
-
-            var matchingUsers = usersByExtension[extension].ToArray();
-
-            var emails = matchingUsers
-                .Select(user => user.Email?.Trim())
-                .Where(email => !string.IsNullOrWhiteSpace(email))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-
-            string? feedbackEmail = null;
-
-            if (emails.Length == 1)
-            {
-                feedbackEmail = emails[0];
-            }
-            else if (emails.Length > 1)
-            {
-                var matchingReporter = matchingUsers
-                    .FirstOrDefault(user => user.Id == rating.UserId);
-
-                feedbackEmail = matchingReporter?.Email?.Trim();
-
-                if (string.IsNullOrWhiteSpace(feedbackEmail))
-                {
-                    Log.Warning(
-                        "Feedback recipient unresolved for rating {RatingId}; " +
-                        "the extension has multiple email addresses",
-                        rating.Id);
-                }
-            }
+            var reportingUser = reportingUsers.GetValueOrDefault(rating.UserId);
 
             results.Add(rating with
             {
                 DisplayName =
                     reportingUser?.DisplayName ?? string.Empty,
 
-                Email = feedbackEmail,
+                Email = string.IsNullOrWhiteSpace(reportingUser?.Email) ? null : reportingUser.Email.Trim(),
 
                 Pharmacy =
                     pharmacies.GetValueOrDefault(

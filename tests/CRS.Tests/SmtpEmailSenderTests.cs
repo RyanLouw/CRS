@@ -11,10 +11,8 @@ namespace CRS.Tests;
 
 public sealed class SmtpEmailSenderTests
 {
-    [Theory]
-    [InlineData(0, "live@example.test", "Test subject")]
-    [InlineData(1, "debug@example.test", "[DEBUG] Test subject")]
-    public async Task SendsOnlyToTheConfiguredRecipient(int mode, string expectedRecipient, string expectedSubject)
+    [Fact]
+    public async Task SendsToTheMessageRecipient()
     {
         using var capture = new SmtpCapture();
         var received = capture.ReceiveAsync();
@@ -22,40 +20,16 @@ public sealed class SmtpEmailSenderTests
         {
             Host = "127.0.0.1", Port = capture.Port, From = "sender@example.test",
             // This local test server does not implement TLS. Production defaults to TLS enabled.
-            EnableSsl = false, DebugEmail = mode, DebugEmailAddress = "debug@example.test"
+            EnableSsl = false
         };
         var sender = new SmtpEmailSender(Options.Create(settings));
         await sender.SendAsync(new("live@example.test", "Test subject", "<p>Test body</p>"), default);
         var message = await received;
         Assert.Single(message.Recipients);
-        Assert.Contains(expectedRecipient, message.Recipients[0], StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Subject: " + expectedSubject, message.Data);
+        Assert.Contains("live@example.test", message.Recipients[0], StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Subject: Test subject", message.Data);
         Assert.Contains("<p>Test body</p>", message.Data);
         Assert.Contains("sender@example.test", message.From, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task DisabledEmailDoesNotRequireOrContactSmtp()
-    {
-        var sender = new SmtpEmailSender(Options.Create(new SmtpOptions { DebugEmail = 2 }));
-        await sender.SendAsync(new("not-an-address", "Test", "Test"), default);
-    }
-
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(3)]
-    public async Task InvalidModeFailsBeforeDelivery(int mode)
-    {
-        var sender = new SmtpEmailSender(Options.Create(new SmtpOptions { DebugEmail = mode }));
-        await Assert.ThrowsAsync<DependencyException>(() => sender.SendAsync(new("live@example.test", "Test", "Test"), default));
-    }
-
-    [Fact]
-    public async Task MissingDebugAddressDoesNotFallBackToLiveRecipient()
-    {
-        var sender = new SmtpEmailSender(Options.Create(new SmtpOptions { DebugEmail = 1 }));
-        var error = await Assert.ThrowsAsync<DependencyException>(() => sender.SendAsync(new("live@example.test", "Test", "Test"), default));
-        Assert.Contains("DebugEmailAddress", error.Message);
     }
 
     [Theory]

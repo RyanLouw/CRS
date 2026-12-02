@@ -58,8 +58,8 @@ public sealed class AdminManager(IRatingRepository repository, CallApiDataAccess
             Reason = reason?.Name ?? "", ITNote = input.Note?.Trim(), UpdatedAt = now, UpdatedBy = userId };
         try
         {
-            var delivery = await notifier.NotifyAsync(updated, true, ct);
-            if (delivery == NotificationDeliveryStatus.Sent &&  updated.StatusId == 2 && string.IsNullOrWhiteSpace(updated.Email))
+            await notifier.NotifyAsync(updated, true, ct);
+            if (updated.StatusId == 2 && string.IsNullOrWhiteSpace(updated.Email))
             {
                 return new SaveResult(
                     true,
@@ -67,12 +67,7 @@ public sealed class AdminManager(IRatingRepository repository, CallApiDataAccess
                     "Update saved and help desk notified, but user feedback " +
                     "was not sent because its recipient could not be determined.");
             }
-            return delivery switch
-            {
-                NotificationDeliveryStatus.Disabled => new(true, false, "Help-desk update saved. Email delivery is disabled by configuration."),
-                NotificationDeliveryStatus.Redirected => new(true, false, "Help-desk update saved. Notifications sent to the debug address only; live recipients were not notified."),
-                _ => new(true, true, "Help-desk update saved and notifications sent.")
-            };
+            return new(true, true, "Help-desk update saved and notifications sent.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
