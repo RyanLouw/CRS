@@ -75,13 +75,21 @@ public sealed class WorkflowWebTests
         Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", report.Content.Headers.ContentType!.MediaType);
         Assert.True((await report.Content.ReadAsByteArrayAsync()).Length > 1000);
     }
-    [Fact] public async Task CallDownloadResolvesApiRecording()
+    [Theory]
+    [InlineData("/CallList")]
+    [InlineData("/Admin/Edit/1")]
+    public async Task RecordingDownloadReturnsWavAttachment(string page)
     {
         using var factory = new TestApplicationFactory(); using var client = Client(factory);
-        var calls = await client.GetStringAsync("/CallList");
-        var url = WebUtility.HtmlDecode(Regex.Match(calls, "href=\"([^\"]*/CallList/Recording[^\"]*)\"").Groups[1].Value);
-        using var response = await client.GetAsync(url); Assert.Equal("/test-recording.wav", response.Headers.Location!.ToString());
-        using var wav = await client.GetAsync(response.Headers.Location); Assert.Equal("audio/wav", wav.Content.Headers.ContentType!.MediaType);
+        var html = await client.GetStringAsync(page);
+        var url = WebUtility.HtmlDecode(Regex.Match(html, "href=\"([^\"]*/(?:CallList|Admin)/Recording[^\"]*)\"").Groups[1].Value);
+        Assert.NotEmpty(url);
+        using var response = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("audio/wav", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("attachment", response.Content.Headers.ContentDisposition!.DispositionType);
+        Assert.EndsWith(".wav", response.Content.Headers.ContentDisposition.FileNameStar);
+        Assert.Equal("RIFF"u8.ToArray(), (await response.Content.ReadAsByteArrayAsync())[..4]);
     }
     [Theory] [InlineData("/Admin/Edit/999", 404)] [InlineData("/Admin?statusId=999", 400)] [InlineData("/CallList?date=invalid", 400)]
     public async Task BadInputReturnsUsefulStatus(string url, int status)

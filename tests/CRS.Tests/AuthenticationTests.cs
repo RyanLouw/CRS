@@ -156,10 +156,10 @@ public sealed class AuthenticationTests
         Assert.Equal(allowed, html.Contains(">Recording</a>"));
         var date = DateOnly.FromDateTime(DateTime.Today);
         using var response = await client.GetAsync($"/CallList/Recording?callId=demo-{date:yyyyMMdd}-330-1&date={date:yyyy-MM-dd}");
-        Assert.Equal(allowed ? HttpStatusCode.Redirect : HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden, response.StatusCode);
         if (allowed)
         {
-            Assert.Equal("/test-recording.wav", response.Headers.Location?.OriginalString);
+            Assert.Equal("attachment", response.Content.Headers.ContentDisposition?.DispositionType);
         }
     }
 

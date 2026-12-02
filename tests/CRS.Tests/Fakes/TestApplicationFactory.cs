@@ -85,19 +85,6 @@ public sealed class TestApplicationFactory(Action<IServiceCollection>? configure
                 }
 
                 context.Response.Headers["X-CRS-Test-Host"] = "true";
-                if (context.Request.Path == "/test-recording.wav")
-                {
-                    context.Response.ContentType = "audio/wav";
-                    context.Response.Headers.ContentDisposition = "attachment; filename=test-recording.wav";
-                    using var stream = new MemoryStream();
-                    using var writer = new BinaryWriter(stream);
-                    writer.Write("RIFF"u8); writer.Write(36 + 16000); writer.Write("WAVEfmt "u8);
-                    writer.Write(16); writer.Write((short)1); writer.Write((short)1); writer.Write(8000);
-                    writer.Write(16000); writer.Write((short)2); writer.Write((short)16);
-                    writer.Write("data"u8); writer.Write(16000); writer.Write(new byte[16000]);
-                    await context.Response.Body.WriteAsync(stream.ToArray());
-                    return;
-                }
                 await continuation();
             });
             next(app);

@@ -67,27 +67,26 @@ public sealed class CallApiDataAccessTests
         handler.Error = new OperationCanceledException(cts.Token);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Calls(cts.Token));
     }
-    [Theory] [InlineData("https://recordings.example.invalid/file.wav")] [InlineData("https://RECORDINGS.example.invalid/file?signature=test")]
-    public async Task AcceptsHttpsRecordingUrl(string url)
+    [Fact] public async Task DownloadsRawRecordingBytesUsingEscapedKey()
     {
-        handler.Body = JsonSerializer.Serialize(new { url });
-        Assert.StartsWith("https://recordings.example.invalid/", await api.GetRecordingAsync("file name.wav", default));
+        handler.Bytes = [0, 255, 128, 13];
+        var bytes = await api.GetRecordingAsync("folder/file name+1.wav", default);
+        Assert.Equal(handler.Bytes, bytes);
         Assert.Equal(HttpMethod.Get, handler.Method);
-        Assert.Contains("file%20name.wav", handler.Uri!.AbsoluteUri);
+        Assert.Equal("/api/3cx/call-logs/call-file/folder%2Ffile%20name%2B1.wav", handler.Uri!.AbsolutePath);
     }
-    [Theory] [InlineData("http://recordings.example.invalid/file")]
-    [InlineData("javascript:alert(1)")] [InlineData("//recordings.example.invalid/file")] [InlineData("https://user:pass@recordings.example.invalid/file")]
-    public async Task RejectsUnsafeRecordingUrls(string url)
+
+    [Theory] [InlineData(200)] [InlineData(404)]
+    public async Task MissingOrEmptyRecordingReturnsNull(int status)
     {
-        handler.Body = JsonSerializer.Serialize(new { url });
-        await Assert.ThrowsAsync<DependencyException>(() => api.GetRecordingAsync("recording", default));
+        handler.Status = (HttpStatusCode)status;
+        handler.Bytes = [];
+        Assert.Null(await api.GetRecordingAsync("file", default));
     }
-    [Fact] public async Task MissingRecordingUrlReturnsNull()
-    {
-        handler.Body = "{\"url\":null}"; Assert.Null(await api.GetRecordingAsync("file", default));
-    }
+
     private sealed class StubHandler : HttpMessageHandler
     {
+        public byte[]? Bytes { get; set; }
         public string Body { get; set; } = "[]";
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
         public Exception? Error { get; set; }
@@ -104,7 +103,7 @@ public sealed class CallApiDataAccessTests
 
             Uri = request.RequestUri; Method = request.Method; Authorization = request.Headers.Authorization?.ToString();
             RequestBody = request.Content == null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-            return new(Status) { Content = new StringContent(Body, Encoding.UTF8, "application/json") };
+            return new(Status) { Content = Bytes is { } bytes ? new ByteArrayContent(bytes) : new StringContent(Body, Encoding.UTF8, "application/json") };
         }
     }
 }

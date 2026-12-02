@@ -95,8 +95,10 @@ public sealed class AdminManagerTests
     }
     [Fact] public async Task AdminRecordingUsesStoredKey()
     {
-        A.CallTo(() => api.GetRecordingAsync("saved-recording", A<CancellationToken>._)).Returns("https://example.invalid/recording");
-        Assert.StartsWith("https://", await manager.GetRecordingAsync(rating.Id, default));
+        A.CallTo(() => api.GetRecordingAsync("saved-recording", A<CancellationToken>._)).Returns(new byte[] { 1, 2 });
+        var file = await manager.GetRecordingAsync(rating.Id, default);
+        Assert.Equal("saved-recording.wav", file.FileName);
+        Assert.Equal(new byte[] { 1, 2 }, file.Bytes);
     }
     [Fact] public async Task ExportCreatesReadableWorkbookAndNeverTreatsTextAsFormula()
     {

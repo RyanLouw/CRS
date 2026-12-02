@@ -60,6 +60,9 @@ public sealed class CallListController(ICallManager manager, TimeProvider clock,
         return View(page with { Input = input });
     }
     [Authorize(Policy = "CallRecording")]
-    public async Task<IActionResult> Recording(string callId, DateOnly date, CancellationToken ct) =>
-        Redirect(await manager.GetRecordingAsync(CurrentUserId, callId, date, ct));
+    public async Task<IActionResult> Recording(string callId, DateOnly date, CancellationToken ct)
+    {
+        var (bytes, fileName) = await manager.GetRecordingAsync(CurrentUserId, callId, date, ct);
+        return File(bytes, "audio/wav", fileName);
+    }
 }

@@ -130,7 +130,7 @@ public sealed class CallManager(IRatingRepository repository, CallApiDataAccess 
         }
     }
 
-    public async Task<string> GetRecordingAsync(Guid userId, string callId, DateOnly date, CancellationToken ct)
+    public async Task<(byte[] Bytes, string FileName)> GetRecordingAsync(Guid userId, string callId, DateOnly date, CancellationToken ct)
     {
         var call = FindCall(await GetCallsAsync(userId, date, ct), callId);
         if (string.IsNullOrWhiteSpace(call.RecordingKey))
@@ -138,9 +138,9 @@ public sealed class CallManager(IRatingRepository repository, CallApiDataAccess 
             throw new MissingRecordException("No recording is available for this call.");
         }
 
-        var url = await api.GetRecordingAsync(call.RecordingKey, ct)
+        var bytes = await api.GetRecordingAsync(call.RecordingKey, ct)
             ?? throw new MissingRecordException("The recording is no longer available.");
         Log.Information("Operator recording lookup completed");
-        return url;
+        return (bytes, Path.ChangeExtension(Path.GetFileName(call.RecordingKey.Replace('\\', '/')), ".wav"));
     }
 }

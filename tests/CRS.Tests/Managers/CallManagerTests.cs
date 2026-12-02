@@ -133,12 +133,14 @@ public sealed class CallManagerTests
     }
     [Fact] public async Task RecordingUsesServerResolvedKey()
     {
-        A.CallTo(() => api.GetRecordingAsync("recording.wav", A<CancellationToken>._)).Returns("https://recordings.example.invalid/file");
-        Assert.StartsWith("https://", await manager.GetRecordingAsync(userId, call.CallID, date, default));
+        A.CallTo(() => api.GetRecordingAsync("recording.wav", A<CancellationToken>._)).Returns(new byte[] { 1, 2 });
+        var file = await manager.GetRecordingAsync(userId, call.CallID, date, default);
+        Assert.Equal("recording.wav", file.FileName);
+        Assert.Equal(new byte[] { 1, 2 }, file.Bytes);
     }
     [Fact] public async Task MissingRecordingShowsNotFound()
     {
-        A.CallTo(() => api.GetRecordingAsync("recording.wav", A<CancellationToken>._)).Returns(Task.FromResult<string?>(null));
+        A.CallTo(() => api.GetRecordingAsync("recording.wav", A<CancellationToken>._)).Returns(Task.FromResult<byte[]?>(null));
         await Assert.ThrowsAsync<MissingRecordException>(() => manager.GetRecordingAsync(userId, call.CallID, date, default));
     }
     [Fact] public async Task BlankRecordingDoesNotCallApi()
