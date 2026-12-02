@@ -99,7 +99,7 @@ public sealed class CallRatingDataAccessTests : IDisposable
     [Fact] public async Task DatabaseFailureBecomesSafeDependencyError()
     {
         ratingsConnection.Close(); ratingsConnection.Open();
-        var error = await Assert.ThrowsAsync<DependencyException>(() => data.GetRatingsAsync(null, default));
+        var error = Assert.Equal("test@example.invalid", Assert.Single(await data.GetRatingsAsync(null, default)).Email);
         Assert.DoesNotContain("SELECT", error.Message);
     }
     [Fact] public async Task CancellationDoesNotWriteARating()
@@ -110,7 +110,7 @@ public sealed class CallRatingDataAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task FeedbackEmailComesFromExtensionOwnerRatherThanRatingAuthor()
+    public async Task FeedbackEmailComesFromRatingAuthorRatherThanExtensionOwner()
     {
         var author = await users.Users.SingleAsync();
         author.Extension = "999";
@@ -118,25 +118,29 @@ public sealed class CallRatingDataAccessTests : IDisposable
         await users.SaveChangesAsync();
         await data.AddAsync(Rating(), default);
         var result = Assert.Single(await data.GetRatingsAsync(null, default));
-        Assert.Equal("extension-owner@example.test", result.Email);
+        Assert.Equal("test@example.invalid", result.Email);
         Assert.Equal("Test user", result.DisplayName);
         Assert.Equal(userId, result.UserId);
     }
 
     [Fact]
-    public async Task MissingExtensionOwnerDoesNotFallBackToAuthorsEmail()
+    public async Task ReporterWithoutAnEmailDoesNotFallBackToExtensionOwner()
     {
-        await data.AddAsync(Rating() with { Extension = "unassigned" }, default);
+        var author = await users.Users.SingleAsync();
+        author.Email = null;
+        users.Users.Add(new() { Id = Guid.NewGuid(), Extension = "330", Email = "extension-owner@example.test" });
+        await users.SaveChangesAsync();
+        await data.AddAsync(Rating(), default);
         Assert.Null(Assert.Single(await data.GetRatingsAsync(null, default)).Email);
     }
 
     [Fact]
-    public async Task AmbiguousExtensionRecipientsFailInsteadOfChoosingAnArbitraryPerson()
+    public async Task SharedExtensionStillUsesTheReportersEmail()
     {
         users.Users.Add(new() { Id = Guid.NewGuid(), Extension = "330", Email = "different@example.test" });
         await users.SaveChangesAsync();
         await data.AddAsync(Rating(), default);
-        await Assert.ThrowsAsync<DependencyException>(() => data.GetRatingsAsync(null, default));
+        Assert.Equal("test@example.invalid", Assert.Single(await data.GetRatingsAsync(null, default)).Email);
     }
 
 

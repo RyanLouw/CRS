@@ -121,10 +121,10 @@ public sealed class DemoServices(TimeProvider clock, ILogger<DemoServices> logge
         writer.Write("data"u8); writer.Write(16000); writer.Write(new byte[16000]);
         return Task.FromResult<byte[]?>(stream.ToArray());
     }
-    public Task<NotificationDeliveryStatus> NotifyAsync(CallRating rating, bool updated, CancellationToken ct)
+    public Task NotifyAsync(CallRating rating, bool updated, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         logger.LogInformation("DEMO: notification simulated; no email was sent");
-        return Task.FromResult(NotificationDeliveryStatus.Sent);
+        return Task.CompletedTask;
     }
 }

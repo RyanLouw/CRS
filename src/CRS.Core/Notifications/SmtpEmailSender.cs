@@ -13,12 +13,6 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSende
     {
         ct.ThrowIfCancellationRequested();
         var settings = options.Value;
-        settings.ValidateDeliveryMode();
-        if (settings.DebugEmail == 2)
-        {
-            Log.Information("SMTP delivery suppressed by email configuration");
-            return;
-        }
         if (new[] { settings.Host, settings.Username, settings.Password, settings.From }
             .Any(value => value is not null && value.StartsWith("#{", StringComparison.Ordinal) && value.EndsWith("}#", StringComparison.Ordinal)))
         {
@@ -43,9 +37,7 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSende
             throw new DependencyException("Configure both Smtp:Username and Smtp:Password, or leave both empty for an unauthenticated relay.");
         }
 
-        var recipient = settings.DebugEmail == 1 ? settings.DebugEmailAddress : message.To;
-        var subject = settings.DebugEmail == 1 ? "[DEBUG] " + message.Subject : message.Subject;
-        using var mail = new MailMessage(from, recipient, subject, message.Html) { IsBodyHtml = true };
+        using var mail = new MailMessage(from, message.To, message.Subject, message.Html) { IsBodyHtml = true };
         using var client = new SmtpClient(settings.Host, settings.Port)
         {
             EnableSsl = settings.EnableSsl,

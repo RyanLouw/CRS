@@ -20,6 +20,20 @@ public sealed class NotificationTests
         A.CallTo(() => sender.SendAsync(A<NotificationMessage>._, A<CancellationToken>._)).MustHaveHappened(expected, Times.Exactly);
         A.CallTo(() => sender.SendAsync(A<NotificationMessage>.That.Matches(m => m.To == "helpdesk@example.invalid"), A<CancellationToken>._)).MustHaveHappenedOnceExactly();
     }
+    [Fact]
+    public async Task HandledFeedbackGoesToReporterWithLocalHelpDeskOverride()
+    {
+        var localNotifier = new SmtpRatingNotifier(sender, Options.Create(new SmtpOptions
+        {
+            HelpDesk = "local-inbox@example.test"
+        }));
+        await localNotifier.NotifyAsync(new() { StatusId = 2, Email = "reporter@example.test" }, true, default);
+        A.CallTo(() => sender.SendAsync(A<NotificationMessage>.That.Matches(m => m.To == "local-inbox@example.test"), A<CancellationToken>._))
+            .MustHaveHappenedOnceExactly();
+        A.CallTo(() => sender.SendAsync(A<NotificationMessage>.That.Matches(m => m.To == "reporter@example.test"), A<CancellationToken>._))
+            .MustHaveHappenedOnceExactly();
+    }
+
     [Fact] public async Task MissingUserEmailStillNotifiesHelpDesk()
     {
         await notifier.NotifyAsync(new() { StatusId = 2, Email = null }, true, default);
@@ -47,36 +61,4 @@ public sealed class NotificationTests
         var smtp = new SmtpEmailSender(Options.Create(new SmtpOptions()));
         await Assert.ThrowsAsync<DependencyException>(() => smtp.SendAsync(new("test@example.invalid", "Test", "Test"), default));
     }
-    [Fact]
-    public async Task DisabledNotificationsDoNotSendOrRequireRecipients()
-    {
-        var disabled = new SmtpRatingNotifier(sender, Options.Create(new SmtpOptions { DebugEmail = 2 }));
-        var outcome = await disabled.NotifyAsync(new() { StatusId = 2, Email = "user@example.test" }, true, default);
-        Assert.Equal(NotificationDeliveryStatus.Disabled, outcome);
-        A.CallTo(() => sender.SendAsync(A<NotificationMessage>._, A<CancellationToken>._)).MustNotHaveHappened();
-    }
-
-    [Fact]
-    public async Task DebugModeRedirectsHelpDeskAndClosureMessages()
-    {
-        var debug = new SmtpRatingNotifier(sender, Options.Create(new SmtpOptions
-        {
-            HelpDesk = "live-helpdesk@example.test", DebugEmail = 1, DebugEmailAddress = "debug@example.test"
-        }));
-        var outcome = await debug.NotifyAsync(new() { StatusId = 2, Email = "live-user@example.test" }, true, default);
-        Assert.Equal(NotificationDeliveryStatus.Redirected, outcome);
-        A.CallTo(() => sender.SendAsync(A<NotificationMessage>.That.Matches(m => m.To == "debug@example.test"), A<CancellationToken>._))
-            .MustHaveHappened(2, Times.Exactly);
-        A.CallTo(() => sender.SendAsync(A<NotificationMessage>.That.Matches(m => m.To != "debug@example.test"), A<CancellationToken>._))
-            .MustNotHaveHappened();
-    }
-
-    [Fact]
-    public async Task DebugModeWithoutAddressDoesNotSendLiveMail()
-    {
-        var debug = new SmtpRatingNotifier(sender, Options.Create(new SmtpOptions { DebugEmail = 1, HelpDesk = "live@example.test" }));
-        await Assert.ThrowsAsync<DependencyException>(() => debug.NotifyAsync(new(), false, default));
-        A.CallTo(() => sender.SendAsync(A<NotificationMessage>._, A<CancellationToken>._)).MustNotHaveHappened();
-    }
-
 }
