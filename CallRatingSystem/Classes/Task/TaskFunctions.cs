@@ -146,7 +146,9 @@ namespace CallRatingSystem.Classes.Task
                 tmpDate = tmpDate.AddDays(1);
                 if (tmpDate.DayOfWeek < DayOfWeek.Saturday &&
                     tmpDate.DayOfWeek > DayOfWeek.Sunday)
+                {
                     workDays--;
+                }
             }
 
             if (tmpDate < DateTime.Today)

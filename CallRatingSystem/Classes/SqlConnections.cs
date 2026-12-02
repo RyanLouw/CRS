@@ -106,7 +106,9 @@ namespace CallRatingSystem.Classes
                 cmd.CommandType = command;
 
                 if (parms != null)
+                {
                     cmd.Parameters.AddRange(parms.ToArray());
+                }
 
                 var reader = cmd.ExecuteReader();
 
@@ -175,7 +177,9 @@ namespace CallRatingSystem.Classes
                 cmd.CommandType = command;
 
                 if (parms != null)
+                {
                     cmd.Parameters.AddRange(parms.ToArray());
+                }
 
                 cmd.ExecuteNonQuery();
 
@@ -193,7 +197,9 @@ namespace CallRatingSystem.Classes
                 cmd.CommandType = command;
 
                 if (parms != null)
+                {
                     cmd.Parameters.AddRange(parms.ToArray());
+                }
 
                 cmd.ExecuteNonQuery();
 
@@ -221,7 +227,9 @@ namespace CallRatingSystem.Classes
                 cmd.CommandType = command;
 
                 if (parms != null)
+                {
                     cmd.Parameters.AddRange(parms.ToArray());
+                }
 
                 var reader = cmd.ExecuteReader();
 
@@ -267,7 +275,9 @@ namespace CallRatingSystem.Classes
                 cmd.CommandType = command;
 
                 if (parms != null)
+                {
                     cmd.Parameters.AddRange(parms.ToArray());
+                }
 
                 cmd.ExecuteNonQuery();
 
@@ -285,7 +295,9 @@ namespace CallRatingSystem.Classes
                 cmd.CommandType = command;
 
                 if (parms != null)
+                {
                     cmd.Parameters.AddRange(parms.ToArray());
+                }
 
                 cmd.ExecuteNonQuery();
 

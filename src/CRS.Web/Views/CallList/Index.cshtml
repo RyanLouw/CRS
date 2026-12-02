@@ -1,0 +1,37 @@
+@model CRS.Core.Models.ViewModels.CallListPage
+@{ ViewData["Title"] = "My calls"; }
+<div class="Filterwrapper">
+    <div><h1>My calls</h1><p class="text-muted">@Model.User.DisplayName · Extension @Model.User.Extension</p></div>
+    <form method="get"><div class="filter-fields">
+        <div><label for="date" class="form-label">Call date</label><input id="date" name="date" type="date" class="form-control" value="@Model.Date.ToString("yyyy-MM-dd")" required /></div>
+        <button class="hw-btn">Refresh calls</button>
+    </div></form>
+</div>
+<div class="Call_RatingTable mainwrapper">
+@if (Model.Calls.Count == 0)
+{ <div class="alert alert-info">No calls were found for this date.</div> }
+@foreach (var call in Model.Calls)
+{
+    <article class="Float__Table call-card @(Model.ReportedCallIds.Contains(call.CallID) ? "reported-call" : "")">
+        <a class="call-select" data-workflow-open="ratingModal" asp-action="Rate" asp-route-callId="@call.CallID" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")"
+           aria-label="Report problem for call at @call.CallDateTime?.ToString("HH:mm") to @call.CallerNumber" aria-haspopup="dialog"></a>
+        <div class="Flex_FloatTable">
+            <div><div class="call-heading">@call.CallDateTime?.ToString("yyyy-MM-dd HH:mm")</div><div>@call.CallerFullName @call.CallerNumber</div></div>
+            <div class="card-actions">
+            @if (Model.ReportedCallIds.Contains(call.CallID)) { <span class="reported-label">Reported</span> }
+            @if (CRS.Core.Helpers.ClaimsHelpers.CanDownloadRecordings(User) && !string.IsNullOrWhiteSpace(call.RecordingKey))
+            { <a class="hw-btn secondary-button" asp-action="Recording" asp-route-callId="@call.CallID" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")">Recording</a> }
+            </div>
+        </div>
+        <div class="call-metadata"><span>@call.Incoming</span><span>Duration: @call.DurationMinutes minutes</span><span>Answered: @(call.IsAnswered ? "Yes" : "No")</span></div>
+    </article>
+}
+</div>
+
+<div class="modal fade modalContainer" id="ratingModal" data-workflow-modal tabindex="-1" aria-labelledby="ratingModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title" id="ratingModalTitle">Email Help Desk</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+        <div class="modal-body" id="rating-modal-content" data-workflow-content aria-live="polite"></div>
+    </div></div>
+</div>

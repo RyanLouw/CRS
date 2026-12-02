@@ -44,13 +44,18 @@ namespace CallRatingSystem.Controls.Admin
         {
             long helpDeskStatusFilter = 0;
             if (!string.IsNullOrWhiteSpace(ddlHelpDeskStatusFilter.SelectedValue))
+            {
                 long.TryParse(ddlHelpDeskStatusFilter.SelectedValue.Trim(), out helpDeskStatusFilter);
+            }
 
             int pageIndex = CurrentPage - 1;
 
             var parms = new List<SqlParameter>();
             if (helpDeskStatusFilter > 0)
+            {
                 parms.Add(new SqlParameter("@HelpDeskStatusFilter", helpDeskStatusFilter));
+            }
+
             parms.Add(new SqlParameter("@PageNum", pageIndex));
 
             DataTable dt = SqlConnections.GetData("CSP_GetCallRatingPage", parms, CommandType.StoredProcedure);
@@ -59,7 +64,10 @@ namespace CallRatingSystem.Controls.Admin
 
             var parms2 = new List<SqlParameter>();
             if (helpDeskStatusFilter > 0)
+            {
                 parms2.Add(new SqlParameter("@HelpDeskStatusFilter", helpDeskStatusFilter));
+            }
+
             DataTable dt2 = SqlConnections.GetData("CSP_GetCallRating", parms2, CommandType.StoredProcedure);
 
             int totalRows = dt2.Rows.Count;

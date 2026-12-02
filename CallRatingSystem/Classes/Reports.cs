@@ -59,10 +59,12 @@ namespace CallRatingSystem.Classes
                     cellIndex = 0;
 
                     while (cellIndex < e.Item.Cells.Count)
+                    {
 
                         //Any Cell specific formatting should be done here
 
                         e.Item.Cells[cellIndex].HorizontalAlign = HorizontalAlign.Left;
+                    }
 
                     cellIndex++;
                 }

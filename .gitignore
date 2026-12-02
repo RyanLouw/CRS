@@ -6,6 +6,11 @@
 [Ll]ogs/
 *.log
 
+
+
+/src/CRS.Web/appsettings.Development.json
+
+
 # Visual Studio
 .vs/
 *.user
@@ -79,3 +84,6 @@ local.settings.json
 Thumbs.db
 Desktop.ini
 $RECYCLE.BIN/
+# Browser smoke-test dependencies and artifacts
+**/node_modules/
+**/.artifacts/
